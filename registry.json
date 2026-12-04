@@ -65,6 +65,15 @@
       "channel": "alpha",
       "tag_prefix": "usb-plugin-v",
       "tags": ["usb", "usbip", "iphone", "macos"]
+    },
+    {
+      "id": "reimscommunity.usb-redir",
+      "repo": "yxc0915/Reims-Go",
+      "kind": "tool",
+      "trust": "community",
+      "channel": "alpha",
+      "tag_prefix": "usb-redir-v",
+      "tags": ["usb", "usbredir", "windows", "macos"]
     }
   ]
 }
