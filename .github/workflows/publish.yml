@@ -36,17 +36,24 @@ jobs:
           count=$(node -e "const r = JSON.parse(require('fs').readFileSync('registry.json','utf8')); console.log((r.plugins||[]).length)")
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Go for reims-go doctor CLI
+      - name: Checkout Reims-Go CLI source
+        if: steps.reg.outputs.count != '0'
+        uses: actions/checkout@v4
+        with:
+          repository: Nwflower/Reims-Go
+          ref: main
+          path: reims-go
+
+      - name: Setup Go from Reims-Go go.mod
         if: steps.reg.outputs.count != '0'
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: reims-go/go.mod
 
-      - name: Build headless reims-go CLI from Nwflower/Reims-Go
+      - name: Build headless reims-go CLI
         if: steps.reg.outputs.count != '0'
         run: |
-          git clone --depth 1 https://github.com/Nwflower/Reims-Go.git /tmp/reims-go-src
-          cd /tmp/reims-go-src
+          cd reims-go
           mkdir -p cmd/reims-doctor
           cat <<'EOF' > cmd/reims-doctor/main.go
           package main
