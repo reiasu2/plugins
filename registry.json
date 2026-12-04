@@ -107,7 +107,7 @@
       "trust": "community",
       "id": "community.lang.ar-sa",
       "kind": "locale",
-      "version": "1.0.0",
+      "version": "1.1.4",
       "tags": [
         "locale",
         "i18n",
@@ -115,13 +115,13 @@
         "arabic",
         "العربية"
       ],
-      "sha256": "b952dbf59588e0560402b57cfde8e47ed9e69f7a2090d64e96c431fb75056b39",
+      "sha256": "db58f2c3a820b9bc20665f02f3f4d72b067cfaddffb849b9d17c60e95899f883",
       "channel": "stable",
-      "repo": "ENG-Novel/reims-go-lang-ar-sa-release",
-      "asset": "community.lang.ar-sa-1.0.0.zip",
+      "repo": "Eng-Novel/reims-go-lang-ar-sa-release",
+      "asset": "community.lang.ar-sa-1.1.4.zip",
       "changelog": {
-        "en-US": "Initial stable release: full Arabic (ar-SA) localization covering all 1,183 keys.",
-        "zh-CN": "首个正式版本：完整阿拉伯语（ar-SA）语言包，覆盖全部 1,183 条词条。"
+        "en-US": "Arabic localization update: fixed Arabic line wrapping and mixed-script RTL ordering in the Windows Install Guide.",
+        "zh-CN": "阿拉伯语本地化更新：修复 Windows 安装指南中的阿拉伯语换行和混合文字 RTL 顺序。"
       }
     },
     {
