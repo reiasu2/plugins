@@ -7,7 +7,11 @@
       "kind": "tool",
       "trust": "community",
       "channel": "alpha",
-      "tags": ["keyboard", "mouse", "input"]
+      "tags": [
+        "keyboard",
+        "mouse",
+        "input"
+      ]
     },
     {
       "id": "reims.agent",
@@ -15,7 +19,13 @@
       "kind": "tool",
       "trust": "official",
       "channel": "stable",
-      "tags": ["mcp", "agent", "computer-use", "ssh", "automation"]
+      "tags": [
+        "mcp",
+        "agent",
+        "computer-use",
+        "ssh",
+        "automation"
+      ]
     },
     {
       "id": "official.lang.zh-tw",
@@ -23,7 +33,13 @@
       "kind": "locale",
       "trust": "official",
       "channel": "stable",
-      "tags": ["locale", "i18n", "zh-TW", "traditional-chinese", "繁體中文"]
+      "tags": [
+        "locale",
+        "i18n",
+        "zh-TW",
+        "traditional-chinese",
+        "繁體中文"
+      ]
     },
     {
       "id": "community.lang.ko-kr",
@@ -31,7 +47,13 @@
       "kind": "locale",
       "trust": "community",
       "channel": "stable",
-      "tags": ["locale", "i18n", "ko-KR", "korean", "한국어"]
+      "tags": [
+        "locale",
+        "i18n",
+        "ko-KR",
+        "korean",
+        "한국어"
+      ]
     },
     {
       "id": "abadx.lang.es-es",
@@ -39,7 +61,13 @@
       "kind": "locale",
       "trust": "community",
       "channel": "stable",
-      "tags": ["locale", "i18n", "es-ES", "spanish", "español"]
+      "tags": [
+        "locale",
+        "i18n",
+        "es-ES",
+        "spanish",
+        "español"
+      ]
     },
     {
       "id": "community.lang.ar-sa",
@@ -47,7 +75,13 @@
       "kind": "locale",
       "trust": "community",
       "channel": "stable",
-      "tags": ["locale", "i18n", "ar-SA", "arabic", "العربية"]
+      "tags": [
+        "locale",
+        "i18n",
+        "ar-SA",
+        "arabic",
+        "العربية"
+      ]
     },
     {
       "id": "yfl520.theme.wallpaper-studio",
@@ -55,7 +89,14 @@
       "kind": "theme",
       "trust": "community",
       "channel": "stable",
-      "tags": ["theme", "wallpaper", "video", "glass", "动态壁纸", "交互主题"]
+      "tags": [
+        "theme",
+        "wallpaper",
+        "video",
+        "glass",
+        "动态壁纸",
+        "交互主题"
+      ]
     },
     {
       "id": "reimscommunity.usb-passthrough",
@@ -64,7 +105,26 @@
       "trust": "community",
       "channel": "alpha",
       "tag_prefix": "usb-plugin-v",
-      "tags": ["usb", "usbip", "iphone", "macos"]
+      "tags": [
+        "usb",
+        "usbip",
+        "iphone",
+        "macos"
+      ]
+    },
+    {
+      "id": "reims.goldengate",
+      "repo": "reiasu2/reims-goldengate",
+      "kind": "tool",
+      "trust": "community",
+      "channel": "alpha",
+      "tags": [
+        "macos",
+        "macos-27",
+        "goldengate",
+        "opencore",
+        "experimental"
+      ]
     }
   ]
 }
