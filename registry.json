@@ -145,6 +145,22 @@
         "zh-CN": "首个上架版本：导入本机图片、GIF 与 MP4/WebM 视频壁纸，支持定时轮播、背景遮罩与卡片不透明度实时调节、虚拟机运行时自动暂停视频、清空壁纸库，内置昼夜双景与 6 套配色",
         "en-US": "First marketplace release: import local images, GIFs, and MP4/WebM videos as wallpapers, with slideshow, live dimming and card opacity controls, automatic video pause while a VM is running, a clear library action, built-in day and night backdrops, and 6 accent schemes"
       }
+    },
+    {
+      "trust": "community",
+      "id": "reimscommunity.usb-passthrough",
+      "kind": "tool",
+      "version": "0.1.0-beta.6",
+      "tags": ["usb", "usbip", "iphone", "macos"],
+      "sha256": "23987e25408f6ffbf9ec645818836fcf770971e29be4790e38efad8e94d4818d",
+      "channel": "alpha",
+      "repo": "mango6i/reims-go-usb-passthrough",
+      "tag": "usb-plugin-v0.1.0-beta.6",
+      "asset": "reimscommunity.usb-passthrough-0.1.0-beta.6.zip",
+      "changelog": {
+        "zh-CN": "首个市场测试版。使用带 QBridge 的 Reims vGPU 运行时，通过本地 USB/IP 导出端连接、释放共享的 USB 设备。",
+        "en-US": "Initial marketplace preview. Connect and release shared USB devices through a local USB/IP exporter and a QBridge-enabled Reims vGPU runtime."
+      }
     }
   ]
 }
