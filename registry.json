@@ -7,160 +7,64 @@
       "kind": "tool",
       "trust": "community",
       "channel": "alpha",
-      "version": "0.2.2",
-      "asset": "local.capture-shortcut-0.2.2.zip",
-      "sha256": "796949f8caf76ebafa4116c4ca03643b3b87a893d833171e138aa23a55255aff",
-      "tags": ["keyboard", "mouse", "input"],
-      "changelog": {
-        "zh-CN": "支持自定义释放快捷键和鼠标移出时释放。需要 Plugin API 1.2 和支持该功能的 Reims vGPU 运行时。",
-        "en-US": "Adds a configurable input release shortcut and mouse-leave release. Requires Plugin API 1.2 and a compatible Reims vGPU runtime."
-      }
+      "tags": ["keyboard", "mouse", "input"]
     },
     {
-      "trust": "official",
       "id": "reims.agent",
-      "kind": "tool",
-      "version": "0.1.0",
-      "tags": [
-        "mcp",
-        "agent",
-        "computer-use",
-        "ssh",
-        "automation",
-        "MCP"
-      ],
-      "sha256": "0c662804508b1b6b06e10f80f395b28814cc4e280907f833c5e629d3293dac79",
-      "channel": "stable",
       "repo": "reims-go/reims-agent",
-      "asset": "reims.agent-0.1.0.zip",
-      "changelog": {
-        "zh-CN": "首个正式版本：提供受宿主按虚拟机授权的 MCP 服务，支持截图、批量桌面操作、光标去噪屏幕等待、DPAPI 自动解锁、SSH/SFTP 及隔离 CoW 测试运行。",
-        "en-US": "Initial stable release: official host-authorized MCP service for per-VM screenshots, batched desktop controls, cursor-tolerant screen waits, DPAPI unlock, SSH/SFTP, and isolated CoW test runs."
-      }
-    },
-    {
-      "trust": "official",
-      "id": "official.lang.zh-tw",
-      "kind": "locale",
-      "version": "1.0.0",
-      "tags": [
-        "locale",
-        "i18n",
-        "zh-TW",
-        "traditional-chinese",
-        "繁體中文"
-      ],
-      "sha256": "2ff6ad79357035d68bbebe0e3700e8ef2b30d4d9ef44181532959a4525cbfbc6",
-      "channel": "stable",
-      "repo": "reims-go/lang-zh-tw",
-      "asset": "official.lang.zh-tw-1.0.0.zip",
-      "changelog": {
-        "zh-CN": "首个正式版本：完整覆盖全部 7 个语系域（1183/1183 条，100% 覆盖率），含 macOS 繁体中文术语表与内置扩展名称本地化。",
-        "en-US": "Initial stable release: 100% coverage across all 7 domains (1183/1183 keys), including Traditional Chinese macOS glossary and built-in plugin manifest overrides."
-      }
-    },
-    {
-      "trust": "community",
-      "id": "community.lang.ko-kr",
-      "kind": "locale",
-      "version": "1.0.0",
-      "tags": [
-        "locale",
-        "i18n",
-        "ko-KR",
-        "korean",
-        "한국어"
-      ],
-      "sha256": "9e4dca0c87afd550e4988c33043d1437c4031ed0da279ac26d98425a76bb2157",
-      "channel": "stable",
-      "repo": "jinhyeok694/reims-go-lang-ko-kr",
-      "asset": "community.lang.ko-kr-1.0.0.zip",
-      "changelog": {
-        "zh-CN": "首个正式版本：完整覆盖全部 7 个语系域（1183/1183 条，100% 覆盖率），含 macOS 韩语官方术语表与内置扩展名称本地化。",
-        "en-US": "Initial stable release: 100% coverage across all 7 domains (1183/1183 keys), including Korean macOS glossary and built-in plugin manifest overrides.",
-        "ko-KR": "첫 정식 버전: 7개 언어 영역 전체 100% 번역(1183/1183개 키), macOS 한국어 공식 용어집과 내장 플러그인 이름 현지화 포함."
-      }
-    },
-    {
-      "trust": "community",
-      "id": "abadx.lang.es-es",
-      "kind": "locale",
-      "version": "1.0.1",
-      "tags": [
-        "locale",
-        "i18n",
-        "es-ES",
-        "spanish",
-        "español"
-      ],
-      "sha256": "0cc657e11f93999de0c50fa96530582631dbbcc88481e5897d27eeb7d745da45",
-      "channel": "stable",
-      "repo": "AbadXDev/reims-go-lang-es-es",
-      "asset": "abadx.lang.es-es-1.0.1.zip",
-      "changelog": {
-        "zh-CN": "首个正式版本：完整覆盖全部 7 个语系域（1264/1264 条，100% 覆盖率），含 macOS 西班牙语术语表与内置扩展名称本地化。",
-        "en-US": "Initial stable release: 100% coverage across all 7 domains (1264/1264 keys), including Spanish macOS glossary and built-in plugin manifest overrides.",
-        "es-ES": "Primera versión estable: cobertura completa de los 7 dominios (1.264 de 1.264 claves), con glosario de macOS en español y traducciones de los plugins integrados."
-      }
-    },
-    {
-      "trust": "community",
-      "id": "community.lang.ar-sa",
-      "kind": "locale",
-      "version": "1.1.4",
-      "tags": [
-        "locale",
-        "i18n",
-        "ar-SA",
-        "arabic",
-        "العربية"
-      ],
-      "sha256": "db58f2c3a820b9bc20665f02f3f4d72b067cfaddffb849b9d17c60e95899f883",
-      "channel": "stable",
-      "repo": "Eng-Novel/reims-go-lang-ar-sa-release",
-      "asset": "community.lang.ar-sa-1.1.4.zip",
-      "changelog": {
-        "en-US": "Arabic localization update: fixed Arabic line wrapping and mixed-script RTL ordering in the Windows Install Guide.",
-        "zh-CN": "阿拉伯语本地化更新：修复 Windows 安装指南中的阿拉伯语换行和混合文字 RTL 顺序。"
-      }
-    },
-    {
-      "trust": "community",
-      "id": "yfl520.theme.wallpaper-studio",
-      "kind": "theme",
-      "version": "1.1.0",
-      "tags": [
-        "theme",
-        "wallpaper",
-        "video",
-        "glass",
-        "动态壁纸",
-        "交互主题"
-      ],
-      "sha256": "f2af730f8701964e3becbdf826cba112b9b38f76f146b02ca00cf0db82a0000d",
-      "channel": "stable",
-      "repo": "yfl520/reims-theme-wallpaper-studio",
-      "asset": "yfl520.theme.wallpaper-studio-1.1.0.zip",
-      "changelog": {
-        "zh-CN": "首个上架版本：导入本机图片、GIF 与 MP4/WebM 视频壁纸，支持定时轮播、背景遮罩与卡片不透明度实时调节、虚拟机运行时自动暂停视频、清空壁纸库，内置昼夜双景与 6 套配色",
-        "en-US": "First marketplace release: import local images, GIFs, and MP4/WebM videos as wallpapers, with slideshow, live dimming and card opacity controls, automatic video pause while a VM is running, a clear library action, built-in day and night backdrops, and 6 accent schemes"
-      }
-    },
-    {
-      "trust": "community",
-      "id": "reimscommunity.usb-passthrough",
       "kind": "tool",
-      "version": "0.1.0-beta.6",
-      "tags": ["usb", "usbip", "iphone", "macos"],
-      "sha256": "23987e25408f6ffbf9ec645818836fcf770971e29be4790e38efad8e94d4818d",
-      "channel": "alpha",
+      "trust": "official",
+      "channel": "stable",
+      "tags": ["mcp", "agent", "computer-use", "ssh", "automation"]
+    },
+    {
+      "id": "official.lang.zh-tw",
+      "repo": "reims-go/lang-zh-tw",
+      "kind": "locale",
+      "trust": "official",
+      "channel": "stable",
+      "tags": ["locale", "i18n", "zh-TW", "traditional-chinese", "繁體中文"]
+    },
+    {
+      "id": "community.lang.ko-kr",
+      "repo": "jinhyeok694/reims-go-lang-ko-kr",
+      "kind": "locale",
+      "trust": "community",
+      "channel": "stable",
+      "tags": ["locale", "i18n", "ko-KR", "korean", "한국어"]
+    },
+    {
+      "id": "abadx.lang.es-es",
+      "repo": "AbadXDev/reims-go-lang-es-es",
+      "kind": "locale",
+      "trust": "community",
+      "channel": "stable",
+      "tags": ["locale", "i18n", "es-ES", "spanish", "español"]
+    },
+    {
+      "id": "community.lang.ar-sa",
+      "repo": "Eng-Novel/reims-go-lang-ar-sa-release",
+      "kind": "locale",
+      "trust": "community",
+      "channel": "stable",
+      "tags": ["locale", "i18n", "ar-SA", "arabic", "العربية"]
+    },
+    {
+      "id": "yfl520.theme.wallpaper-studio",
+      "repo": "yfl520/reims-theme-wallpaper-studio",
+      "kind": "theme",
+      "trust": "community",
+      "channel": "stable",
+      "tags": ["theme", "wallpaper", "video", "glass", "动态壁纸", "交互主题"]
+    },
+    {
+      "id": "reimscommunity.usb-passthrough",
       "repo": "mango6i/reims-go-usb-passthrough",
-      "tag": "usb-plugin-v0.1.0-beta.6",
-      "asset": "reimscommunity.usb-passthrough-0.1.0-beta.6.zip",
-      "changelog": {
-        "zh-CN": "首个市场测试版。使用带 QBridge 的 Reims vGPU 运行时，通过本地 USB/IP 导出端连接、释放共享的 USB 设备。",
-        "en-US": "Initial marketplace preview. Connect and release shared USB devices through a local USB/IP exporter and a QBridge-enabled Reims vGPU runtime."
-      }
+      "kind": "tool",
+      "trust": "community",
+      "channel": "alpha",
+      "tag_prefix": "usb-plugin-v",
+      "tags": ["usb", "usbip", "iphone", "macos"]
     }
   ]
 }

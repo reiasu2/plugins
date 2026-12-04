@@ -2,6 +2,12 @@
 /**
  * Reims-Go Plugin Market validator & index builder.
  *
+ * Supports both:
+ *  - Continuous GitHub Release tracking ("soft-link" mode): registry entry only
+ *    declares id, repo, kind, trust, channel (and optional tag_prefix / asset).
+ *  - Pinned mode (backward compatible): registry entry pins version, sha256,
+ *    and download_url or (repo + tag + asset).
+ *
  * Usage:
  *   node scripts/build-index.mjs [--check] [--out-dir dist] [--reims-bin ./reims-go] [--report pr-report.md]
  *
@@ -19,7 +25,9 @@ const RE_SHA256 = /^[0-9a-f]{64}$/
 const ALLOWED_CHANNELS = new Set(['stable', 'alpha'])
 const ALLOWED_TRUST = new Set(['official', 'verified', 'community'])
 const ALLOWED_KINDS = new Set(['theme', 'locale', 'driver', 'tool', 'template', 'runtime'])
+const ALLOWED_ICON_TONES = new Set(['indigo', 'purple', 'sky', 'rose', 'emerald', 'amber', 'teal', 'slate'])
 const MAX_ZIP_BYTES = 256 * 1024 * 1024 // 256 MiB
+const MAX_ICON_SVG_BYTES = 32 * 1024 // 32 KiB
 
 function parseArgs(argv) {
   const opts = {
@@ -52,6 +60,12 @@ function normalizeLocalized(val) {
   if (typeof val === 'object') {
     const out = {}
     for (const [k, v] of Object.entries(val)) {
+      if (k === 'extra' && v && typeof v === 'object') {
+        for (const [ek, ev] of Object.entries(v)) {
+          if (typeof ev === 'string' && ev.trim()) out[ek] = ev.trim()
+        }
+        continue
+      }
       if (typeof v === 'string' && v.trim()) out[k] = v.trim()
     }
     return Object.keys(out).length > 0 ? out : undefined
@@ -59,11 +73,43 @@ function normalizeLocalized(val) {
   return undefined
 }
 
+function extractSafeSvg(rawText) {
+  const text = String(rawText || '').trim()
+  if (!text) return ''
+  if (Buffer.byteLength(text, 'utf8') > MAX_ICON_SVG_BYTES) return ''
+  if (/<script\b|\bon[a-z]+\s*=|javascript:|<foreignobject\b/i.test(text)) return ''
+  const lower = text.toLowerCase()
+  const start = lower.indexOf('<svg')
+  const end = lower.lastIndexOf('</svg>')
+  if (start < 0 || end < start) return ''
+  return text.slice(start, end + '</svg>'.length).trim()
+}
+
+function extractPluginIcon(buf, manifest) {
+  if (!manifest?.icon || typeof manifest.icon !== 'object') return undefined
+  const out = {}
+  const tone = String(manifest.icon.tone || '').trim().toLowerCase()
+  if (ALLOWED_ICON_TONES.has(tone)) out.tone = tone
+  const svgRef = String(manifest.icon.svg || '').trim()
+  if (svgRef && !svgRef.startsWith('<')) {
+    const cleanRel = svgRef.replace(/^\.\//, '').replace(/\\/g, '/')
+    if (!cleanRel.startsWith('/') && !cleanRel.includes('..') && cleanRel.toLowerCase().endsWith('.svg')) {
+      try {
+        const raw = readFileFromZipBuffer(buf, cleanRel)
+        const safe = extractSafeSvg(raw.toString('utf8'))
+        if (safe) out.svg = safe
+      } catch {
+        // Ignore missing/unreadable icon SVG; doctor gate handles hard errors.
+      }
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 /**
- * Pure-Node ZIP reader to extract a single entry (plugin.json) without external tools.
+ * Pure-Node ZIP reader to extract a single entry without external tools.
  */
 function readFileFromZipBuffer(buf, targetName) {
-  // Locate End of Central Directory (EOCD) signature 0x06054b50 from end of buffer.
   let eocdOffset = -1
   const minPos = Math.max(0, buf.length - 65557)
   for (let pos = buf.length - 22; pos >= minPos; pos--) {
@@ -104,6 +150,101 @@ function readFileFromZipBuffer(buf, targetName) {
     cdOffset += 46 + nameLen + extraLen + commentLen
   }
   throw new Error(`ZIP archive is missing ${targetName}`)
+}
+
+function githubHeaders(extra = {}) {
+  const headers = { 'User-Agent': 'reims-go-plugins-ci', ...extra }
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
+  }
+  return headers
+}
+
+async function fetchGitHubRepoStats(repo) {
+  if (!repo) return { stars: 0 }
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${repo}`, {
+      headers: githubHeaders({ Accept: 'application/vnd.github+json' }),
+      redirect: 'follow',
+    })
+    if (!resp.ok) return { stars: 0 }
+    const data = await resp.json()
+    return { stars: Number.isFinite(data?.stargazers_count) ? data.stargazers_count : 0 }
+  } catch {
+    return { stars: 0 }
+  }
+}
+
+async function fetchGitHubReleases(repo) {
+  const url = `https://api.github.com/repos/${repo}/releases?per_page=30`
+  const resp = await fetch(url, {
+    headers: githubHeaders({ Accept: 'application/vnd.github+json' }),
+    redirect: 'follow',
+  })
+  if (!resp.ok) {
+    throw new Error(`HTTP ${resp.status} listing GitHub releases for ${repo}`)
+  }
+  const data = await resp.json()
+  if (!Array.isArray(data)) {
+    throw new Error(`Unexpected GitHub releases payload for ${repo}`)
+  }
+  return data
+}
+
+function selectReleaseAsset(release, entry) {
+  const assets = Array.isArray(release.assets) ? release.assets : []
+  const zips = assets.filter((a) => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.zip'))
+  if (zips.length === 0) return null
+  if (entry.asset) {
+    return zips.find((a) => a.name === entry.asset) || null
+  }
+  const idPrefix = `${entry.id.toLowerCase()}-`
+  const byID = zips.find((a) => a.name.toLowerCase().startsWith(idPrefix))
+  if (byID) return byID
+  if (zips.length === 1) return zips[0]
+  return null
+}
+
+function summarizeReleaseBody(body) {
+  if (typeof body !== 'string') return undefined
+  const lines = body
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#') && !l.startsWith('```') && !l.startsWith('|'))
+  if (lines.length === 0) return undefined
+  const text = lines.slice(0, 3).join(' ').replace(/\s+/g, ' ').trim()
+  if (!text) return undefined
+  const clipped = text.length > 240 ? `${text.slice(0, 237)}...` : text
+  return { 'zh-CN': clipped, 'en-US': clipped }
+}
+
+async function resolveLatestReleaseCandidates(entry, channel) {
+  if (!entry.repo) {
+    throw new Error('auto-tracked plugin entry must specify repo (owner/name)')
+  }
+  const releases = await fetchGitHubReleases(entry.repo)
+  const tagPrefix = typeof entry.tag_prefix === 'string' ? entry.tag_prefix : ''
+  const candidates = []
+  let totalDownloads = 0
+  for (const rel of releases) {
+    if (!rel || rel.draft) continue
+    if (tagPrefix && !String(rel.tag_name || '').startsWith(tagPrefix)) continue
+    const asset = selectReleaseAsset(rel, entry)
+    if (!asset || !asset.browser_download_url) continue
+    if (Number.isFinite(asset.download_count)) totalDownloads += asset.download_count
+    if (channel === 'stable' && rel.prerelease) continue
+    candidates.push({
+      tag: rel.tag_name,
+      downloadURL: asset.browser_download_url,
+      publishedAt: rel.published_at || rel.created_at || new Date().toISOString(),
+      body: rel.body || '',
+    })
+  }
+  if (candidates.length === 0) {
+    throw new Error(`no matching ${channel} GitHub Release with a .zip plugin asset found in ${entry.repo}`)
+  }
+  return { candidates, totalDownloads }
 }
 
 async function downloadBuffer(url) {
@@ -169,6 +310,94 @@ function validateWithdrawn(withdrawnDoc) {
   return { ids, list: out }
 }
 
+async function verifyAndBuildCandidate({ entry, channel, kind, trust, candidate, pinnedVersion, pinnedSHA256, stats, opts, tmpRoot }) {
+  const parsedURL = new URL(candidate.downloadURL)
+  if (parsedURL.protocol !== 'https:') {
+    throw new Error(`download_url must use https:// (got ${candidate.downloadURL})`)
+  }
+
+  const buf = await downloadBuffer(candidate.downloadURL)
+  const gotSum = crypto.createHash('sha256').update(buf).digest('hex')
+  if (pinnedSHA256 && gotSum !== pinnedSHA256) {
+    throw new Error(`SHA-256 mismatch: registry=${pinnedSHA256}, actual=${gotSum}`)
+  }
+
+  const manifestRaw = readFileFromZipBuffer(buf, 'plugin.json')
+  const manifest = JSON.parse(manifestRaw.toString('utf8'))
+  if (manifest.id !== entry.id) {
+    throw new Error(`anti-swap id mismatch: registry=${entry.id}, plugin.json=${manifest.id}`)
+  }
+  const version = String(manifest.version || '').trim()
+  if (!version) {
+    throw new Error('plugin.json is missing version')
+  }
+  if (pinnedVersion && version !== pinnedVersion) {
+    throw new Error(`anti-swap version mismatch: registry=${pinnedVersion}, plugin.json=${version}`)
+  }
+
+  let scanReport = null
+  if (opts.reimsBin) {
+    const zipPath = path.join(tmpRoot, `${entry.id}-${version}-${gotSum.slice(0, 8)}.zip`)
+    fs.writeFileSync(zipPath, buf)
+    const { report } = runDoctor(opts.reimsBin, zipPath)
+    scanReport = report
+    if (report.hard_blocked) {
+      const reasons = (report.hard_findings || [])
+        .map((f) => `[${f.check}] ${f.target ? `${f.target}: ` : ''}${f.message}`)
+        .join('; ')
+      throw new Error(`static security gate blocked: ${reasons}`)
+    }
+  }
+
+  const tier = scanReport?.tier || (manifest.entry?.sidecar ? 'L3' : manifest.entry?.panelDir ? 'L4' : 'L1')
+  const effectiveTrust = trust === 'official' || trust === 'verified' ? trust : 'community'
+  const icon = extractPluginIcon(buf, manifest)
+  const marketItem = {
+    id: manifest.id,
+    version,
+    name: normalizeLocalized(manifest.name) || { 'en-US': manifest.id },
+    description: normalizeLocalized(manifest.description) || { 'en-US': '' },
+    publisher: manifest.publisher || (entry.repo ? entry.repo.split('/')[0] : 'community'),
+    license: manifest.license || '',
+    channel,
+    trust: effectiveTrust,
+    kind,
+    tier,
+    icon,
+    homepage: manifest.homepage || (entry.repo ? `https://github.com/${entry.repo}` : undefined),
+    readme_url: entry.readme_url || (entry.repo ? `https://github.com/${entry.repo}#readme` : undefined),
+    engines: manifest.engines || {},
+    platforms: Array.isArray(manifest.platforms) ? manifest.platforms : undefined,
+    permissions: Array.isArray(manifest.permissions) ? manifest.permissions : undefined,
+    download_url: candidate.downloadURL,
+    sha256: gotSum,
+    size_bytes: buf.length,
+    changelog: normalizeLocalized(entry.changelog) || summarizeReleaseBody(candidate.body),
+    tags: Array.isArray(entry.tags) ? entry.tags : undefined,
+    stars: stats?.stars > 0 ? stats.stars : undefined,
+    downloads: stats?.downloads > 0 ? stats.downloads : undefined,
+    updated_at: entry.updated_at || candidate.publishedAt || new Date().toISOString(),
+  }
+  for (const k of Object.keys(marketItem)) {
+    if (marketItem[k] === undefined) delete marketItem[k]
+  }
+  return {
+    marketItem,
+    reportRow: {
+      status: 'PASS',
+      id: marketItem.id,
+      version: marketItem.version,
+      tier,
+      trust: effectiveTrust,
+      sizeBytes: buf.length,
+      sha256: gotSum,
+      capabilities: scanReport?.capabilities || [],
+      executables: scanReport?.executables || [],
+      pending: scanReport?.pending_findings || [],
+    },
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const rootDir = process.cwd()
@@ -188,7 +417,7 @@ async function main() {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'reims-plugins-build-'))
   try {
     for (const entry of registryDoc.plugins) {
-      const label = `${entry?.id || '<missing-id>'}@${entry?.version || '<missing-version>'}`
+      const label = `${entry?.id || '<missing-id>'}@${entry?.version || 'latest'}`
       try {
         if (!entry || typeof entry.id !== 'string' || !RE_ID.test(entry.id)) {
           throw new Error(`invalid plugin id ${JSON.stringify(entry?.id)}`)
@@ -196,9 +425,7 @@ async function main() {
         if (withdrawnIDs.has(entry.id)) {
           throw new Error(`plugin ${entry.id} is listed in withdrawn.json and must be removed from registry.json`)
         }
-        if (typeof entry.version !== 'string' || !entry.version.trim()) {
-          throw new Error('missing version')
-        }
+
         const channel = (entry.channel || 'stable').toLowerCase()
         if (!ALLOWED_CHANNELS.has(channel)) throw new Error(`invalid channel ${JSON.stringify(channel)}`)
         const key = `${entry.id}:${channel}`
@@ -211,100 +438,77 @@ async function main() {
         const trust = (entry.trust || 'community').toLowerCase()
         if (!ALLOWED_TRUST.has(trust)) throw new Error(`invalid trust ${JSON.stringify(trust)}`)
 
-        const sha256 = String(entry.sha256 || '').toLowerCase().trim()
-        if (!RE_SHA256.test(sha256)) throw new Error('sha256 must be a 64-character lowercase hex string')
-
-        let downloadURL = String(entry.download_url || '').trim()
-        if (!downloadURL) {
-          if (!entry.repo || !entry.asset) {
-            throw new Error('either download_url or (repo + asset) must be specified')
+        const isPinned = Boolean(entry.version || entry.sha256 || entry.download_url)
+        const repoStats = entry.repo ? await fetchGitHubRepoStats(entry.repo) : { stars: 0 }
+        if (isPinned) {
+          if (typeof entry.version !== 'string' || !entry.version.trim()) {
+            throw new Error('pinned entry must specify version')
           }
-          const tag = entry.tag || `v${entry.version}`
-          downloadURL = `https://github.com/${entry.repo}/releases/download/${tag}/${entry.asset}`
-        }
-        const parsedURL = new URL(downloadURL)
-        if (parsedURL.protocol !== 'https:') {
-          throw new Error(`download_url must use https:// (got ${downloadURL})`)
-        }
-
-        const buf = await downloadBuffer(downloadURL)
-        const gotSum = crypto.createHash('sha256').update(buf).digest('hex')
-        if (gotSum !== sha256) {
-          throw new Error(`SHA-256 mismatch: registry=${sha256}, actual=${gotSum}`)
-        }
-
-        const manifestRaw = readFileFromZipBuffer(buf, 'plugin.json')
-        const manifest = JSON.parse(manifestRaw.toString('utf8'))
-        if (manifest.id !== entry.id) {
-          throw new Error(`anti-swap id mismatch: registry=${entry.id}, plugin.json=${manifest.id}`)
-        }
-        if (manifest.version !== entry.version) {
-          throw new Error(`anti-swap version mismatch: registry=${entry.version}, plugin.json=${manifest.version}`)
-        }
-
-        let scanReport = null
-        if (opts.reimsBin) {
-          const zipPath = path.join(tmpRoot, `${entry.id}-${entry.version}.zip`)
-          fs.writeFileSync(zipPath, buf)
-          const { report } = runDoctor(opts.reimsBin, zipPath)
-          scanReport = report
-          if (report.hard_blocked) {
-            const reasons = (report.hard_findings || [])
-              .map((f) => `[${f.check}] ${f.target ? `${f.target}: ` : ''}${f.message}`)
-              .join('; ')
-            throw new Error(`static security gate blocked: ${reasons}`)
+          const sha256 = String(entry.sha256 || '').toLowerCase().trim()
+          if (!RE_SHA256.test(sha256)) throw new Error('sha256 must be a 64-character lowercase hex string')
+          let downloadURL = String(entry.download_url || '').trim()
+          if (!downloadURL) {
+            if (!entry.repo || !entry.asset) {
+              throw new Error('either download_url or (repo + asset) must be specified')
+            }
+            const tag = entry.tag || `v${entry.version}`
+            downloadURL = `https://github.com/${entry.repo}/releases/download/${tag}/${entry.asset}`
           }
+          const built = await verifyAndBuildCandidate({
+            entry,
+            channel,
+            kind,
+            trust,
+            candidate: { downloadURL, publishedAt: entry.updated_at || new Date().toISOString(), body: '' },
+            pinnedVersion: entry.version.trim(),
+            pinnedSHA256: sha256,
+            stats: { stars: repoStats.stars, downloads: 0 },
+            opts,
+            tmpRoot,
+          })
+          marketPlugins.push(built.marketItem)
+          reportRows.push(built.reportRow)
+        } else {
+          const { candidates, totalDownloads } = await resolveLatestReleaseCandidates(entry, channel)
+          let built = null
+          let lastErr = null
+          // In PR --check mode, only accept the latest release; in scheduled publish mode,
+          // fall back to an earlier passing release if the newest one fails the gate.
+          const maxAttempts = opts.checkOnly ? 1 : Math.min(candidates.length, 5)
+          for (let i = 0; i < maxAttempts; i++) {
+            try {
+              built = await verifyAndBuildCandidate({
+                entry,
+                channel,
+                kind,
+                trust,
+                candidate: candidates[i],
+                pinnedVersion: '',
+                pinnedSHA256: '',
+                stats: { stars: repoStats.stars, downloads: totalDownloads },
+                opts,
+                tmpRoot,
+              })
+              if (i > 0) {
+                console.warn(`WARN ${entry.id}: latest release ${candidates[0].tag} failed (${lastErr?.message}); fell back to ${candidates[i].tag}`)
+              }
+              break
+            } catch (err) {
+              lastErr = err
+            }
+          }
+          if (!built) {
+            throw lastErr || new Error('no valid release passed verification')
+          }
+          marketPlugins.push(built.marketItem)
+          reportRows.push(built.reportRow)
         }
-
-        const tier = scanReport?.tier || (manifest.entry?.sidecar ? 'L3' : manifest.entry?.panelDir ? 'L4' : 'L1')
-        const effectiveTrust = trust === 'official' || trust === 'verified' ? trust : 'community'
-        const marketItem = {
-          id: manifest.id,
-          version: manifest.version,
-          name: normalizeLocalized(manifest.name) || { 'en-US': manifest.id },
-          description: normalizeLocalized(manifest.description) || { 'en-US': '' },
-          publisher: manifest.publisher || (entry.repo ? entry.repo.split('/')[0] : 'community'),
-          license: manifest.license || '',
-          channel,
-          trust: effectiveTrust,
-          kind,
-          tier,
-          homepage: manifest.homepage || (entry.repo ? `https://github.com/${entry.repo}` : undefined),
-          readme_url: entry.readme_url || (entry.repo ? `https://github.com/${entry.repo}#readme` : undefined),
-          engines: manifest.engines || {},
-          platforms: Array.isArray(manifest.platforms) ? manifest.platforms : undefined,
-          permissions: Array.isArray(manifest.permissions) ? manifest.permissions : undefined,
-          download_url: downloadURL,
-          sha256: gotSum,
-          size_bytes: buf.length,
-          changelog: normalizeLocalized(entry.changelog),
-          tags: Array.isArray(entry.tags) ? entry.tags : undefined,
-          updated_at: entry.updated_at || new Date().toISOString(),
-        }
-        // Strip undefined fields for clean JSON output.
-        for (const k of Object.keys(marketItem)) {
-          if (marketItem[k] === undefined) delete marketItem[k]
-        }
-        marketPlugins.push(marketItem)
-
-        reportRows.push({
-          status: 'PASS',
-          id: marketItem.id,
-          version: marketItem.version,
-          tier,
-          trust: effectiveTrust,
-          sizeBytes: buf.length,
-          sha256: gotSum,
-          capabilities: scanReport?.capabilities || [],
-          executables: scanReport?.executables || [],
-          pending: scanReport?.pending_findings || [],
-        })
       } catch (err) {
         errors.push(`${label}: ${err.message}`)
         reportRows.push({
           status: 'FAIL',
           id: entry?.id || 'unknown',
-          version: entry?.version || 'unknown',
+          version: entry?.version || 'latest',
           error: err.message,
         })
       }
@@ -313,7 +517,6 @@ async function main() {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   }
 
-  // Generate human-readable Markdown review summary for PR comments & workflow logs.
   const mdLines = [
     '## Reims-Go Plugin Market Gate Report',
     '',
